@@ -29,7 +29,7 @@ func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
 	if reason != "" {
 		line = fmt.Sprintf("HTTP/1.1 %d %s\r\n", statusCode, reason)
 	} else {
-		line = fmt.Sprintf("HTTP/1.1 %d %s\r\n", statusCode)
+		line = fmt.Sprintf("HTTP/1.1 %d \r\n", statusCode)
 	}
 	_, err := w.Write([]byte(line))
 	if err != nil {
@@ -39,17 +39,12 @@ func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
 }
 
 func WriteHeaders(w io.Writer, headers headers.Headers) error {
-	var writeErr error
+	b := []byte{}
 	headers.ForEach(func(key, value string) {
-		if writeErr != nil {
-			return
-		}
-		_, writeErr = fmt.Fprint(w, "%s: %s\r\n", key, value)
+		b = fmt.Appendf(b, "%s: %s\r\n", key, value)
 	})
-	if writeErr != nil {
-		return writeErr
-	}
-	_, err := w.Write([]byte("\r\n"))
+	b = fmt.Appendf(b, "\r\n")
+	_, err := w.Write(b)
 	return err
 }
 

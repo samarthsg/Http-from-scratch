@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"http-from-scratch/internal/request"
+	"http-from-scratch/internal/response"
 	"log"
 	"net"
 	"strconv"
@@ -62,4 +63,12 @@ func (s *Server) handle(conn net.Conn) {
 	fmt.Println("Body:")
 	fmt.Println("BODY_STRING")
 	fmt.Println(string(req.Body))
+	headers := response.GetDefaultHeaders(0)
+	if err := response.WriteStatusLine(conn, response.StatusOk); err != nil {
+		fmt.Println("Error writing statusline: ", err)
+	}
+	if err := response.WriteHeaders(conn, headers); err != nil {
+		fmt.Println("Error writing headers: ", err)
+		return
+	}
 }
