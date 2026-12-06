@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"http-from-scratch/internal/request"
 	"http-from-scratch/internal/response"
+	"io"
 	"log"
 	"net"
 	"strconv"
@@ -13,15 +14,26 @@ import (
 type Server struct {
 	Listener net.Listener
 	Closed   atomic.Bool
+	handler  Handler
 }
 
-func Serve(port int) (*Server, error) {
+type HandlerError struct {
+	StatusCode response.StatusCode
+	Message    string
+}
+
+type Handler func(w io.Writer, req *request.Request) *HandlerError
+
+func Serve(port int, handler Handler) (*Server, error) {
 	addr := ":" + strconv.Itoa(port)
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
 	}
-	server := &Server{Listener: listener}
+	server := &Server{
+		Listener: listener,
+		handler:  handler,
+	}
 	go server.listen()
 	return server, nil
 }
