@@ -1,13 +1,13 @@
 package server
 
 import (
+	"bytes"
 	"fmt"
 	"http-from-scratch/internal/request"
 	"http-from-scratch/internal/response"
 	"io"
 	"log"
 	"net"
-	"strconv"
 	"sync/atomic"
 )
 
@@ -25,8 +25,7 @@ type HandlerError struct {
 type Handler func(w io.Writer, req *request.Request) *HandlerError
 
 func Serve(port int, handler Handler) (*Server, error) {
-	addr := ":" + strconv.Itoa(port)
-	listener, err := net.Listen("tcp", addr)
+	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
 		return nil, err
 	}
@@ -59,12 +58,14 @@ func (s *Server) listen() {
 
 func (s *Server) handle(conn net.Conn) {
 	defer conn.Close()
+	headers := response.GetDefaultHeaders(0)
 	req, err := request.RequestFromReader(conn)
 	if err != nil {
-		fmt.Println("Error:", err)
+		response.WriteStatusLine(conn, response.StatusBadRequest)
+		response.WriteHeaders(conn, headers)
 		return
 	}
-	fmt.Println("Request line:")
+	/*fmt.Println("Request line:")
 	fmt.Println("- Method:", req.RequestLine.Method)
 	fmt.Println("- Target:", req.RequestLine.RequestTarget)
 	fmt.Println("- HTTP version:", req.RequestLine.HttpVersion)
@@ -75,12 +76,19 @@ func (s *Server) handle(conn net.Conn) {
 	fmt.Println("Body:")
 	fmt.Println("BODY_STRING")
 	fmt.Println(string(req.Body))
-	headers := response.GetDefaultHeaders(0)
-	if err := response.WriteStatusLine(conn, response.StatusOk); err != nil {
-		fmt.Println("Error writing statusline: ", err)
+	*/
+	writer := bytes.NewBuffer([]byte{})
+	handlerError := s.handler(writer, req)
+	var body []byte = nil
+	var status response.StatusCode = response.StatusOk
+	if handlerError != nil {
+		status = handlerError.StatusCode
+		body = []byte(handlerError.Message)
+	} else {
+		body = writer.Bytes()
 	}
-	if err := response.WriteHeaders(conn, headers); err != nil {
-		fmt.Println("Error writing headers: ", err)
-		return
-	}
+	headers.Replace("Content-length", fmt.Sprintf("%d", len(body)))
+	response.WriteStatusLine(conn, status)
+	response.WriteHeaders(conn, headers)
+	conn.Write(body)
 }

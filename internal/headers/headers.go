@@ -36,6 +36,11 @@ func (h *Headers) Set(name, value string) {
 	h.headers[key] = value
 }
 
+func (h *Headers) Replace(name, value string) {
+	name = strings.ToLower(name)
+	h.headers[name] = value
+}
+
 func isValid(name string) bool {
 	for _, ch := range name {
 		found := false

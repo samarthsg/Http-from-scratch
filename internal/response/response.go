@@ -10,9 +10,9 @@ import (
 type StatusCode int
 
 const (
-	StatusOk         StatusCode = 200
-	StatusBadRequest StatusCode = 400
-	StatusError      StatusCode = 500
+	StatusOk                  StatusCode = 200
+	StatusBadRequest          StatusCode = 400
+	StatusInternalServerError StatusCode = 500
 )
 
 func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
@@ -22,7 +22,7 @@ func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
 		reason = "OK"
 	case StatusBadRequest:
 		reason = "Bad Request"
-	case StatusError:
+	case StatusInternalServerError:
 		reason = "Internal Server Error"
 	}
 	var line string
