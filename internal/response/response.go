@@ -15,7 +15,32 @@ const (
 	StatusInternalServerError StatusCode = 500
 )
 
-func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
+type WriterStatus int
+
+const (
+	StatusLine WriterStatus = 1
+	StatusHeader
+	StatusBody
+)
+
+type Writer struct {
+	writer      io.Writer
+	writerState WriterStatus
+}
+
+func NewWriter(writer io.Writer) *Writer {
+	return &Writer{
+		writer:      writer,
+		writerState: StatusLine,
+	}
+}
+
+func (w *Writer) WriteBody(p []byte) (int, error) {
+	n, err := w.writer.Write(p)
+	return n, err
+}
+
+func (w *Writer) WriteStatusLine(statusCode StatusCode) error {
 	var reason string
 	switch statusCode {
 	case StatusOk:
@@ -31,20 +56,20 @@ func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
 	} else {
 		line = fmt.Sprintf("HTTP/1.1 %d \r\n", statusCode)
 	}
-	_, err := w.Write([]byte(line))
+	_, err := w.WriteBody([]byte(line))
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func WriteHeaders(w io.Writer, headers headers.Headers) error {
+func (w *Writer) WriteHeaders(headers headers.Headers) error {
 	b := []byte{}
 	headers.ForEach(func(key, value string) {
 		b = fmt.Appendf(b, "%s: %s\r\n", key, value)
 	})
 	b = fmt.Appendf(b, "\r\n")
-	_, err := w.Write(b)
+	_, err := w.WriteBody(b)
 	return err
 }
 
@@ -52,6 +77,6 @@ func GetDefaultHeaders(contentLen int) headers.Headers {
 	h := headers.NewHeaders()
 	h.Set("Content-Length", strconv.Itoa(contentLen))
 	h.Set("Connection", "Close")
-	h.Set("Content-type", "Text/plain")
+	h.Set("Content-type", "Text/html")
 	return *h
 }

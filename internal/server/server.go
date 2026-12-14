@@ -1,11 +1,9 @@
 package server
 
 import (
-	"bytes"
 	"fmt"
 	"http-from-scratch/internal/request"
 	"http-from-scratch/internal/response"
-	"io"
 	"log"
 	"net"
 	"sync/atomic"
@@ -22,7 +20,7 @@ type HandlerError struct {
 	Message    string
 }
 
-type Handler func(w io.Writer, req *request.Request) *HandlerError
+type Handler func(w *response.Writer, req *request.Request)
 
 func Serve(port int, handler Handler) (*Server, error) {
 	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
@@ -58,37 +56,26 @@ func (s *Server) listen() {
 
 func (s *Server) handle(conn net.Conn) {
 	defer conn.Close()
-	headers := response.GetDefaultHeaders(0)
+	responseWriter := response.NewWriter(conn)
+
 	req, err := request.RequestFromReader(conn)
 	if err != nil {
-		response.WriteStatusLine(conn, response.StatusBadRequest)
-		response.WriteHeaders(conn, headers)
+		responseWriter.WriteStatusLine(response.StatusBadRequest)
+		responseWriter.WriteHeaders(response.GetDefaultHeaders(0))
 		return
 	}
-	/*fmt.Println("Request line:")
-	fmt.Println("- Method:", req.RequestLine.Method)
-	fmt.Println("- Target:", req.RequestLine.RequestTarget)
-	fmt.Println("- HTTP version:", req.RequestLine.HttpVersion)
-	fmt.Println("Headers")
-	req.Headers.ForEach(func(key, value string) {
-		fmt.Printf("%s: %s\n", key, value)
-	})
-	fmt.Println("Body:")
-	fmt.Println("BODY_STRING")
-	fmt.Println(string(req.Body))
-	*/
-	writer := bytes.NewBuffer([]byte{})
-	handlerError := s.handler(writer, req)
-	var body []byte = nil
-	var status response.StatusCode = response.StatusOk
-	if handlerError != nil {
-		status = handlerError.StatusCode
-		body = []byte(handlerError.Message)
-	} else {
-		body = writer.Bytes()
-	}
-	headers.Replace("Content-length", fmt.Sprintf("%d", len(body)))
-	response.WriteStatusLine(conn, status)
-	response.WriteHeaders(conn, headers)
-	conn.Write(body)
+	s.handler(responseWriter, req)
 }
+
+/*fmt.Println("Request line:")
+fmt.Println("- Method:", req.RequestLine.Method)
+fmt.Println("- Target:", req.RequestLine.RequestTarget)
+fmt.Println("- HTTP version:", req.RequestLine.HttpVersion)
+fmt.Println("Headers")
+req.Headers.ForEach(func(key, value string) {
+	fmt.Printf("%s: %s\n", key, value)
+})
+fmt.Println("Body:")
+fmt.Println("BODY_STRING")
+fmt.Println(string(req.Body))
+*/

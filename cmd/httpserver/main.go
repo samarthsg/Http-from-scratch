@@ -1,10 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"http-from-scratch/internal/request"
 	"http-from-scratch/internal/response"
 	"http-from-scratch/internal/server"
-	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -13,22 +13,59 @@ import (
 
 const port = 42069
 
+func response400() []byte {
+	return []byte(`<html>
+  <head>
+    <title>400 Bad Request</title>
+  </head>
+  <body>
+    <h1>Bad Request</h1>
+    <p>Your request honestly kinda sucked.</p>
+  </body>
+</html>`)
+}
+
+func response500() []byte {
+	return []byte(`<html>
+  <head>
+    <title>500 Internal Server Error</title>
+  </head>
+  <body>
+    <h1>Internal Server Error</h1>
+    <p>Okay, you know what? This one is on me.</p>
+  </body>
+</html>`)
+}
+
+func respnse200() []byte {
+	return []byte(`<html>
+  <head>
+    <title>200 OK</title>
+  </head>
+  <body>
+    <h1>Success!</h1>
+    <p>Your request was an absolute banger.</p>
+  </body>
+</html>`)
+}
+
 func main() {
-	server, err := server.Serve(port, func(w io.Writer, req *request.Request) *server.HandlerError {
-		if req.RequestLine.RequestTarget == "/yourproblem" {
-			return &server.HandlerError{
-				StatusCode: response.StatusInternalServerError,
-				Message:    "Your problem is not my problem\n",
-			}
-		} else if req.RequestLine.RequestTarget == "/myproblem" {
-			return &server.HandlerError{
-				StatusCode: response.StatusBadRequest,
-				Message:    "Woopsie, my bad\n",
-			}
-		} else {
-			w.Write([]byte("All good, frfr\n"))
+	server, err := server.Serve(port, func(w *response.Writer, req *request.Request) {
+		h := response.GetDefaultHeaders(0)
+		body := respnse200()
+		status := response.StatusOk
+		switch req.RequestLine.RequestTarget {
+		case "/yourproblem":
+			body = response400()
+			status = response.StatusBadRequest
+		case "/myproblem":
+			body = response500()
+			status = response.StatusInternalServerError
 		}
-		return nil
+		h.Replace("Content-length", fmt.Sprintf("%d", len(body)))
+		w.WriteStatusLine(status)
+		w.WriteHeaders(h)
+		w.WriteBody(body)
 	})
 	if err != nil {
 		log.Fatalf("Error starting server: %v", err)
