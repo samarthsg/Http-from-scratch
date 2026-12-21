@@ -63,6 +63,7 @@ func main() {
 			status = response.StatusInternalServerError
 		}
 		h.Replace("Content-length", fmt.Sprintf("%d", len(body)))
+		h.Replace("Content-type", "text/html")
 		w.WriteStatusLine(status)
 		w.WriteHeaders(h)
 		w.WriteBody(body)
