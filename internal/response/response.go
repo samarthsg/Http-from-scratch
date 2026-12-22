@@ -35,6 +35,10 @@ func NewWriter(writer io.Writer) *Writer {
 	}
 }
 
+func (w *Writer) WriteChunkedBody(p []byte) (int, error)
+
+func (w *Writer) WriteChunkedBodyDone() (int, error)
+
 func (w *Writer) WriteBody(p []byte) (int, error) {
 	n, err := w.writer.Write(p)
 	return n, err
