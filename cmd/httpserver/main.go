@@ -5,9 +5,12 @@ import (
 	"http-from-scratch/internal/request"
 	"http-from-scratch/internal/response"
 	"http-from-scratch/internal/server"
+	"io"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 )
 
@@ -52,9 +55,50 @@ func respnse200() []byte {
 func main() {
 	server, err := server.Serve(port, func(w *response.Writer, req *request.Request) {
 		h := response.GetDefaultHeaders(0)
+		target := req.RequestLine.RequestTarget
+		if strings.HasPrefix(target, "/httpbin") {
+			path := strings.TrimPrefix(target, "/httpbin")
+			res, err := http.Get("https://httpbin.org" + path)
+			if err != nil {
+				body := response500()
+				h.Replace("Content-length", fmt.Sprintf("%d", len(body)))
+				h.Replace("Content-type", "text/html")
+				w.WriteStatusLine(response.StatusInternalServerError)
+				w.WriteHeaders(h)
+				w.WriteBody(body)
+				return
+			}
+			defer res.Body.Close()
+			h.Delete("Content-length")
+			h.Set("Transfer-encoding", "chunked")
+			h.Replace("Content-type", "text/plain")
+
+			w.WriteStatusLine(response.StatusOk)
+			w.WriteHeaders(h)
+			buf := make([]byte, 1024)
+			for {
+				n, readErr := res.Body.Read(buf)
+				if n > 0 {
+					fmt.Printf("read %d bytes from upstream\n", n)
+					if _, writeErr := w.WriteChunkedBody(buf[:n]); writeErr != nil {
+						break
+					}
+				}
+				if readErr == io.EOF {
+					break
+				}
+				if readErr != nil {
+					log.Printf("error reading upstream body: %v", readErr)
+					break
+				}
+			}
+			_, _ = w.WriteChunkedBodyDone()
+			return
+
+		}
 		body := respnse200()
 		status := response.StatusOk
-		switch req.RequestLine.RequestTarget {
+		switch target {
 		case "/yourproblem":
 			body = response400()
 			status = response.StatusBadRequest
