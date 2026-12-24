@@ -109,6 +109,22 @@ func main() {
 			w.WriteTrailers(*trailers)
 			return
 		}
+		if target == "/video" {
+			data, err := os.ReadFile("assets/vim.mp4")
+			if err != nil {
+				errBody := response500()
+				h.Replace("Content-length", strconv.Itoa(len(errBody)))
+				h.Replace("Content-type", "text/html")
+				w.WriteStatusLine(response.StatusInternalServerError)
+				w.WriteHeaders(h)
+				w.WriteBody(errBody)
+			}
+			h.Replace("Content-length", strconv.Itoa(len(data)))
+			h.Replace("Content-type", "video/mp4")
+			w.WriteStatusLine(response.StatusOk)
+			w.WriteHeaders(h)
+			w.WriteBody(data)
+		}
 
 		body := respnse200()
 		status := response.StatusOk
