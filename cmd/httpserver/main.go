@@ -102,9 +102,9 @@ func main() {
 			}
 			w.WriteChunkedBodyDone()
 			sum := sha256.Sum256(fullbody)
-			haasHex := hex.EncodeToString(sum[:])
+			hasHex := hex.EncodeToString(sum[:])
 			trailers := headers.NewHeaders()
-			trailers.Set("X-Content-SHA256", haasHex)
+			trailers.Set("X-Content-SHA256", hasHex)
 			trailers.Set("X-Content-Length", strconv.Itoa(len(fullbody)))
 			w.WriteTrailers(*trailers)
 			return
