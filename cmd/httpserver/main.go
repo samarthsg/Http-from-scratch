@@ -75,7 +75,7 @@ func main() {
 
 			w.WriteStatusLine(response.StatusOk)
 			w.WriteHeaders(h)
-			buf := make([]byte, 1024)
+			buf := make([]byte, 32)
 			for {
 				n, readErr := res.Body.Read(buf)
 				if n > 0 {
@@ -92,7 +92,7 @@ func main() {
 					break
 				}
 			}
-			_, _ = w.WriteChunkedBodyDone()
+			w.WriteChunkedBodyDone()
 			return
 
 		}

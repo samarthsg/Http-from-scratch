@@ -22,12 +22,15 @@ const (
 	StatusLine WriterStatus = 1
 	StatusHeader
 	StatusBody
+	StatusTrailers
 )
 
 type Writer struct {
 	writer      io.Writer
 	writerState WriterStatus
 }
+
+var wrongWriterState = errors.New("Wrong writer state")
 
 func NewWriter(writer io.Writer) *Writer {
 	return &Writer{
@@ -36,9 +39,25 @@ func NewWriter(writer io.Writer) *Writer {
 	}
 }
 
+func (w *Writer) WriteTrailers(h headers.Headers) error {
+	if w.writerState != StatusTrailers {
+		return wrongWriterState
+	}
+	b := []byte{}
+	h.ForEach(func(key, value string) {
+		b = fmt.Appendf(b, "%s: %s\r\n", key, value)
+	})
+	b = fmt.Appendf(b, "\r\n")
+	_, err := w.writer.Write(b)
+	return err
+}
+
 func (w *Writer) WriteChunkedBody(p []byte) (int, error) {
 	if w.writerState != StatusBody {
 		return 0, wrongWriterState
+	}
+	if len(p) == 0 {
+		return 0, nil
 	}
 	total := 0
 	n, err := fmt.Fprintf(w.writer, "%x\r\n", len(p))
@@ -60,21 +79,25 @@ func (w *Writer) WriteChunkedBodyDone() (int, error) {
 	if w.writerState != StatusBody {
 		return 0, wrongWriterState
 	}
-	return w.writer.Write([]byte("0\r\n\r\n"))
+	n, err := w.writer.Write([]byte("0\r\n"))
+	if err != nil {
+		return n, err
+	}
+	w.writerState = StatusTrailers
+	return n, nil
 }
-
-var wrongWriterState = errors.New("Wrong writer state")
 
 func (w *Writer) WriteBody(p []byte) (int, error) {
 	if w.writerState != StatusBody {
 		return 0, wrongWriterState
 	}
-	n, err := w.writer.Write(p)
-
-	return n, err
+	return w.writer.Write(p)
 }
 
 func (w *Writer) WriteStatusLine(statusCode StatusCode) error {
+	if w.writerState != StatusLine {
+		return wrongWriterState
+	}
 	var reason string
 	switch statusCode {
 	case StatusOk:
@@ -91,10 +114,11 @@ func (w *Writer) WriteStatusLine(statusCode StatusCode) error {
 	} else {
 		line = fmt.Sprintf("HTTP/1.1 %d \r\n", statusCode)
 	}
-	w.writerState = StatusBody
-	_, err := w.WriteBody([]byte(line))
+	if _, err := w.writer.Write([]byte(line)); err != nil {
+		return err
+	}
 	w.writerState = StatusHeader
-	return err
+	return nil
 }
 
 func (w *Writer) WriteHeaders(headers headers.Headers) error {
