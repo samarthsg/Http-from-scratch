@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"http-from-scratch/internal/headers"
 	"http-from-scratch/internal/request"
@@ -99,9 +101,10 @@ func main() {
 				}
 			}
 			w.WriteChunkedBodyDone()
-			sum := headers.NewHeaders()
+			sum := sha256.Sum256(fullbody)
+			haasHex := hex.EncodeToString(sum[:])
 			trailers := headers.NewHeaders()
-			trailers.Set("X-Content-SHA256", fmt.Sprintf("%x", sum))
+			trailers.Set("X-Content-SHA256", haasHex)
 			trailers.Set("X-Content-Length", strconv.Itoa(len(fullbody)))
 			w.WriteTrailers(*trailers)
 			return
