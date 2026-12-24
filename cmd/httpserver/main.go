@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"http-from-scratch/internal/headers"
 	"http-from-scratch/internal/request"
 	"http-from-scratch/internal/response"
 	"http-from-scratch/internal/server"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -71,14 +73,18 @@ func main() {
 			defer res.Body.Close()
 			h.Delete("Content-length")
 			h.Set("Transfer-encoding", "chunked")
+			h.Set("Trailer", "X-Content-SHA256, X-Content-Length")
 			h.Replace("Content-type", "text/plain")
 
 			w.WriteStatusLine(response.StatusOk)
 			w.WriteHeaders(h)
+			var fullbody []byte
+
 			buf := make([]byte, 32)
 			for {
 				n, readErr := res.Body.Read(buf)
 				if n > 0 {
+					fullbody = append(fullbody, buf[:n]...)
 					fmt.Printf("read %d bytes from upstream\n", n)
 					if _, writeErr := w.WriteChunkedBody(buf[:n]); writeErr != nil {
 						break
@@ -93,9 +99,14 @@ func main() {
 				}
 			}
 			w.WriteChunkedBodyDone()
+			sum := headers.NewHeaders()
+			trailers := headers.NewHeaders()
+			trailers.Set("X-Content-SHA256", fmt.Sprintf("%x", sum))
+			trailers.Set("X-Content-Length", strconv.Itoa(len(fullbody)))
+			w.WriteTrailers(*trailers)
 			return
-
 		}
+
 		body := respnse200()
 		status := response.StatusOk
 		switch target {
