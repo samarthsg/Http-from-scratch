@@ -1,12 +1,23 @@
 # HTTP from Scratch
 
-A small Go project for learning how HTTP requests and responses work over TCP. It includes a basic HTTP/1.1 request parser, response writer, and server; it uses Go's `net` package rather than `net/http` for the server implementation.
+A small Go HTTP/1.1 server built from scratch for learning how requests and responses work over TCP.
+
+The project implements:
+
+- HTTP/1.1 request parsing, including request lines, headers, and bodies
+- Case-insensitive header parsing and lookup
+- HTTP response writing with status lines, headers, and bodies
+- Chunked transfer encoding and response trailers
+- A custom TCP server using Go's `net` package
+- Concurrent client connection handling
+- Graceful shutdown on `SIGINT` or `SIGTERM`
+- `/httpbin/*` proxying to httpbin.org
 
 ## Requirements
 
-- Go 1.26.5 (the version specified in `go.mod`)
+- Go 1.26.5 or the version specified in `go.mod`
 
-## Run the HTTP server
+## Run
 
 From the repository root:
 
@@ -16,25 +27,25 @@ go run ./cmd/httpserver
 
 The server listens on port `42069`. Press **Ctrl+C** to stop it.
 
-Try the sample routes in another terminal:
+## Routes
+
+| Route | Status | Response |
+| --- | --- | --- |
+| `/` | `200 OK` | HTML success page |
+| `/yourproblem` | `400 Bad Request` | HTML bad-request page |
+| `/myproblem` | `500 Internal Server Error` | HTML server-error page |
+| `/httpbin/*` | Upstream status | Proxied httpbin response with chunked encoding |
+| `/video` | `200 OK` | MP4 video from `assets/vim.mp4` |
+
+Examples:
 
 ```sh
 curl -i http://localhost:42069/
-curl -i http://localhost:42069/myproblem
 curl -i http://localhost:42069/yourproblem
+curl -i http://localhost:42069/myproblem
+curl -i http://localhost:42069/httpbin/html
+curl -i http://localhost:42069/video --output video.mp4
 ```
-
-The default route returns `200 OK` with `All good, frfr`. `/myproblem` returns `400 Bad Request`, and `/yourproblem` returns `500 Internal Server Error`.
-
-## TCP request inspector
-
-The separate TCP listener reads and prints a parsed request:
-
-```sh
-go run ./cmd/tcplistener
-```
-
-It also listens on port `42069`, so stop the HTTP server before starting it. Send it a request with `curl http://localhost:42069/`.
 
 ## Test
 
